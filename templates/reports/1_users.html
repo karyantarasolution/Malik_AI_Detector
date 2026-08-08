@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem;">
+        <h2 style="margin: 0;">Laporan 1: Data User</h2>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn-primary">Back to Dashboard</a>
+            <button onclick="window.print()" class="btn-primary" style="background: transparent; border: 1px solid var(--border-color); color: var(--text-primary);">Print Report (PDF)</button>
+        </div>
+    </div>
+
+    <div class="table-container" style="margin-top: 1rem;">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID User</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Tanggal Terdaftar</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in data %}
+                <tr>
+                    <td>#{{ row['id'] }}</td>
+                    <td>{{ row['username'] }}</td>
+                    <td><span class="badge {% if row['role'] == 'admin' %}badge-ai{% else %}badge-real{% endif %}">{{ row['role']|upper }}</span></td>
+                    <td>{{ row['created_at'] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" style="text-align:center;">Tidak ada data user.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem;">
+        <h2 style="margin: 0;">Laporan 3: Gambar Uploads</h2>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn-primary">Back to Dashboard</a>
+            <button onclick="window.print()" class="btn-primary" style="margin-left: 1rem; background: transparent; border: 1px solid var(--border-color); color: var(--text-primary);">Print Report (PDF)</button>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID Upload</th>
+                    <th>User</th>
+                    <th>Nama File</th>
+                    <th>Lokasi File</th>
+                    <th>Waktu Upload</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in data %}
+                <tr>
+                    <td>#{{ row['id'] }}</td>
+                    <td>{{ row['username'] or 'Unknown' }}</td>
+                    <td>{{ row['filename'] }}</td>
+                    <td><code>{{ row['filepath'] }}</code></td>
+                    <td>{{ row['upload_timestamp'] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align:center;">Belum ada gambar yang diupload.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

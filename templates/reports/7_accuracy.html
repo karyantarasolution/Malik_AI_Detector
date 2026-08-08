@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem;">
+        <h2 style="margin: 0;">Laporan 7: Akurasi Model</h2>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn-primary">Back to Dashboard</a>
+            <button onclick="window.print()" class="btn-primary" style="margin-left: 1rem; background: transparent; border: 1px solid var(--border-color); color: var(--text-primary);">Print Report (PDF)</button>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Versi Model</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>Tanggal Pengujian</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in data %}
+                <tr>
+                    <td><strong>{{ row['model_version'] }}</strong></td>
+                    <td style="color: var(--text-primary);">{{ (row['accuracy'] * 100)|round(2) }}%</td>
+                    <td>{{ (row['precision_score'] * 100)|round(2) }}%</td>
+                    <td>{{ (row['recall'] * 100)|round(2) }}%</td>
+                    <td>{{ row['test_date'] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align:center;">Belum ada metrik model.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="chart-container" style="margin-top: 3rem;">
+        <canvas id="accuracyChart"></canvas>
+    </div>
+</div>
+
+<script>
+    // Prepare Data using JSON to prevent IDE syntax errors
+    const rawData = {{ data|tojson }};
+    // Reverse the data to show chronological order if needed, assuming rawData is from newest to oldest
+    const chartData = [...rawData].reverse(); 
+    
+    const labels = chartData.map(row => row.model_version);
+    const accData = chartData.map(row => row.accuracy * 100);
+
+    if(labels.length > 0) {
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('accuracyChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Accuracy (%)',
+                        data: accData,
+                        backgroundColor: 'rgba(79, 70, 229, 0.8)',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#94A3B8' },
+                            grid: { color: 'rgba(51, 65, 85, 0.5)' }
+                        },
+                        x: {
+                            ticks: { color: '#94A3B8' },
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#F8FAFC' } }
+                    }
+                }
+            });
+        });
+    }
+</script>
+{% endblock %}
+

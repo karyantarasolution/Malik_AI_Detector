@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero">
+    <h1>Daftar Sebagai User</h1>
+    <p>Buat akun baru untuk menggunakan fitur deteksi gambar AI.</p>
+
+    <div class="upload-card" style="max-width: 480px; margin: 2rem auto 0;">
+        <form method="post" action="{{ url_for('auth.register') }}">
+            <div class="form-group">
+                <label for="username" style="color: #FFFFFF;">Username</label>
+                <input id="username" name="username" required
+                       style="background: var(--bg-color); border: 1px solid var(--border-color); color: #FFFFFF; width: 100%; padding: 0.7rem 0.8rem; border-radius: 6px; font-size: 0.9rem; caret-color: #FFFFFF;">
+            </div>
+            <div class="form-group">
+                <label for="password" style="color: #FFFFFF;">Password</label>
+                <div style="position: relative;">
+                    <input id="password" name="password" type="password" required
+                           style="background: var(--bg-color); border: 1px solid var(--border-color); color: #FFFFFF; width: 100%; padding: 0.7rem 2.5rem 0.7rem 0.8rem; border-radius: 6px; font-size: 0.9rem; caret-color: #FFFFFF;">
+                    <span class="toggle-pwd" onclick="togglePwd('password', this)" 
+                          style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 1.2rem; user-select: none; color: var(--text-secondary);">
+                        👁
+                    </span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="confirm_password" style="color: #FFFFFF;">Konfirmasi Password</label>
+                <div style="position: relative;">
+                    <input id="confirm_password" name="confirm_password" type="password" required
+                           style="background: var(--bg-color); border: 1px solid var(--border-color); color: #FFFFFF; width: 100%; padding: 0.7rem 2.5rem 0.7rem 0.8rem; border-radius: 6px; font-size: 0.9rem; caret-color: #FFFFFF;">
+                    <span class="toggle-pwd" onclick="togglePwd('confirm_password', this)" 
+                          style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 1.2rem; user-select: none; color: var(--text-secondary);">
+                        👁
+                    </span>
+                </div>
+            </div>
+            <button type="submit" class="btn-primary" style="width: 100%; background: var(--primary-color); color: var(--primary-text) !important; margin-top: 0.5rem;">Daftar</button>
+        </form>
+    </div>
+</div>
+
+<script>
+function togglePwd(inputId, icon) {
+    const pwdInput = document.getElementById(inputId);
+    if (pwdInput.type === 'password') {
+        pwdInput.type = 'text';
+        icon.textContent = '🙈';
+    } else {
+        pwdInput.type = 'password';
+        icon.textContent = '👁';
+    }
+}
+</script>
+{% endblock %}

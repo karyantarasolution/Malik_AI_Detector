@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>Admin Dashboard & Reports</h2>
+    </div>
+    
+    <div class="dashboard-grid">
+        <a href="{{ url_for('dashboard.report_users') }}" class="report-card">
+            <h3>1. Data User</h3>
+            <p>Daftar pengguna yang menggunakan sistem.</p>
+        </a>
+        <a href="{{ url_for('dashboard.report_datasets') }}" class="report-card">
+            <h3>2. Laporan Dataset</h3>
+            <p>Informasi dataset yang digunakan untuk training model.</p>
+        </a>
+        <a href="{{ url_for('dashboard.report_uploads') }}" class="report-card">
+            <h3>3. Laporan Upload Gambar</h3>
+            <p>Daftar gambar yang pernah diupload oleh user.</p>
+        </a>
+        <a href="{{ url_for('dashboard.report_results') }}" class="report-card">
+            <h3>4. Laporan Hasil Deteksi</h3>
+            <p>Hasil klasifikasi gambar terbaru.</p>
+        </a>
+        <a href="{{ url_for('dashboard.report_history') }}" class="report-card">
+            <h3>5. Riwayat Analisis</h3>
+            <p>Histori lengkap analisis gambar.</p>
+        </a>
+        <a href="{{ url_for('dashboard.report_stats') }}" class="report-card">
+            <h3>6. Statistik Deteksi</h3>
+            <p>Grafik jumlah gambar AI vs gambar asli.</p>
+        </a>
+        <a href="{{ url_for('dashboard.report_accuracy') }}" class="report-card">
+            <h3>7. Akurasi Model</h3>
+            <p>Hasil pengujian CNN (Accuracy, Precision, Recall).</p>
+        </a>
+        <a href="{{ url_for('dashboard.report_recap') }}" class="report-card">
+            <h3>8. Rekapitulasi Sistem</h3>
+            <p>Ringkasan keseluruhan sistem (Total Analisis, dll).</p>
+        </a>
+    </div>
+</div>
+{% endblock %}

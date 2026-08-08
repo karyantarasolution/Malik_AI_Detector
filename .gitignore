@@ -1,0 +1,84 @@
+# ========================
+# Python
+# ========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ========================
+# Virtual Environment
+# ========================
+.venv/
+venv/
+env/
+ENV/
+
+# ========================
+# IDE / Editor
+# ========================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ========================
+# Environment Variables (SENSITIVE)
+# ========================
+.env
+.env.local
+.env.production
+
+# ========================
+# Database Files (LOCAL DATA)
+# ========================
+database/database.db
+database/test_database.db
+*.db
+
+# ========================
+# Trained Model Weights (TOO LARGE for GitHub)
+# ========================
+models/cnn_model.pth
+models/test_cnn_model.pth
+models/training_metrics.json
+*.pth
+
+# ========================
+# Datasets (TOO LARGE for GitHub)
+# ========================
+datasets/
+*.h5
+*.hdf5
+
+# ========================
+# User Uploads (PRIVATE USER DATA)
+# ========================
+static/uploads/*
+!static/uploads/.gitkeep
+
+# ========================
+# Archive / Compressed Files
+# ========================
+*.rar
+*.zip
+*.tar.gz
+*.7z
+
+# ========================
+# Logs
+# ========================
+*.log
+
+# ========================
+# Scratch / Test scripts (development only)
+# ========================
+scripts/test_*.py
+scripts/analyze_*.py

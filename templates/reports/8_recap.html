@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem;">
+        <h2 style="margin: 0;">Laporan 8: Rekapitulasi Sistem</h2>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn-primary">Back to Dashboard</a>
+            <button onclick="window.print()" class="btn-primary" style="margin-left: 1rem; background: transparent; border: 1px solid var(--border-color); color: var(--text-primary);">Print Report (PDF)</button>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="report-card" style="border-left: 4px solid var(--border-color);">
+            <h3 style="color: var(--text-secondary);">Total Analisis Gambar</h3>
+            <p style="font-size: 2.5rem; margin-top: 0.5rem; font-weight: bold;">{{ data.total_analyzed }}</p>
+        </div>
+        <div class="report-card" style="border-left: 4px solid var(--border-color);">
+            <h3 style="color: var(--text-secondary);">Jumlah Gambar AI</h3>
+            <p style="font-size: 2.5rem; margin-top: 0.5rem; color: var(--text-primary); font-weight: bold;">{{ data.ai_count }}</p>
+        </div>
+        <div class="report-card" style="border-left: 4px solid var(--border-color);">
+            <h3 style="color: var(--text-secondary);">Jumlah Gambar Asli</h3>
+            <p style="font-size: 2.5rem; margin-top: 0.5rem; color: var(--text-primary); font-weight: bold;">{{ data.real_count }}</p>
+        </div>
+        <div class="report-card" style="border-left: 4px solid var(--border-color);">
+            <h3 style="color: var(--text-secondary);">Total Pengguna Terdaftar</h3>
+            <p style="font-size: 2.5rem; margin-top: 0.5rem; font-weight: bold;">{{ data.total_users }}</p>
+        </div>
+        
+        {% if data.metrics %}
+        <div class="report-card" style="grid-column: 1 / -1; margin-top: 1rem;">
+            <h3 style="color: var(--text-secondary); margin-bottom: 1rem;">Performa Model CNN ({{ data.metrics.model_version }})</h3>
+            <div style="display: flex; gap: 3rem;">
+                <div>
+                    <div style="font-size: 0.9rem; color: var(--text-secondary); text-transform: uppercase;">Akurasi</div>
+                    <div style="font-size: 1.5rem; color: #10B981; font-weight: bold;">{{ (data.metrics.accuracy * 100)|round(2) }}%</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.9rem; color: var(--text-secondary); text-transform: uppercase;">Presisi</div>
+                    <div style="font-size: 1.5rem; color: #10B981; font-weight: bold;">{{ (data.metrics.precision_score * 100)|round(2) }}%</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.9rem; color: var(--text-secondary); text-transform: uppercase;">Recall</div>
+                    <div style="font-size: 1.5rem; color: #10B981; font-weight: bold;">{{ (data.metrics.recall * 100)|round(2) }}%</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

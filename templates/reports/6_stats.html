@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem;">
+        <h2 style="margin: 0;">Laporan 6: Statistik Deteksi</h2>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn-primary">Back to Dashboard</a>
+            <button onclick="window.print()" class="btn-primary" style="margin-left: 1rem; background: transparent; border: 1px solid var(--border-color); color: var(--text-primary);">Print Report (PDF)</button>
+        </div>
+    </div>
+
+    <div class="dashboard-grid" style="max-width: 500px; margin: 2rem auto 0; grid-template-columns: repeat(2, 1fr);">
+        <div class="report-card" style="text-align: center;">
+            <h3 style="color: var(--text-primary);">Total AI Generated</h3>
+            <p style="font-size: 2.5rem; font-weight: 700;">{{ ai_count }}</p>
+        </div>
+        <div class="report-card" style="text-align: center;">
+            <h3 style="color: var(--text-primary);">Total Real Image</h3>
+            <p style="font-size: 2.5rem; font-weight: 700;">{{ real_count }}</p>
+        </div>
+    </div>
+
+    <div class="chart-container" style="max-width: 350px; margin: 2rem auto;">
+        <canvas id="statsChart"></canvas>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('statsChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['AI Generated', 'Real Image'],
+                datasets: [{
+                    data: [{{ ai_count }}, {{ real_count }}],
+                    backgroundColor: [
+                        'rgba(239, 68, 68, 0.8)',
+                        'rgba(16, 185, 129, 0.8)'
+                    ],
+                    borderColor: [
+                        'rgba(239, 68, 68, 1)',
+                        'rgba(16, 185, 129, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#C9D1D9'
+                        }
+                    },
+                    title: {
+                        display: true,
+                        text: 'Distribusi Hasil Deteksi',
+                        color: '#C9D1D9',
+                        font: { size: 16 }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
+

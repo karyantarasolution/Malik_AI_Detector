@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem;">
+        <h2 style="margin: 0;">Laporan 4: Hasil Deteksi</h2>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn-primary">Back to Dashboard</a>
+            <button onclick="window.print()" class="btn-primary" style="margin-left: 1rem; background: transparent; border: 1px solid var(--border-color); color: var(--text-primary);">Print Report (PDF)</button>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID Analisis</th>
+                    <th>Nama File</th>
+                    <th>Hasil Prediksi</th>
+                    <th>Confidence (%)</th>
+                    <th>Waktu Analisis</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in data %}
+                <tr>
+                    <td>#{{ row['id'] }}</td>
+                    <td>{{ row['filename'] }}</td>
+                    <td>
+                        <span class="badge {% if row['prediction_class'] == 'AI Generated Image' %}badge-ai{% else %}badge-real{% endif %}">
+                            {{ row['prediction_class'] }}
+                        </span>
+                    </td>
+                    <td><strong>{{ row['confidence_score'] }}%</strong></td>
+                    <td>{{ row['analysis_timestamp'] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align:center;">Belum ada hasil deteksi.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

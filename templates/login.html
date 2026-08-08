@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero">
+    <h1>Admin Login</h1>
+    <p>Masuk untuk mengakses dashboard dan report sistem.</p>
+
+    <div class="upload-card" style="max-width: 420px; margin: 2rem auto 0;">
+        <form method="post" action="{{ url_for('auth.login') }}">
+            <input type="hidden" name="form_type" value="login">
+            <div class="form-group">
+                <label for="username" style="color: #FFFFFF;">Username</label>
+                <input id="username" name="username" required
+                       style="background: var(--bg-color); border: 1px solid var(--border-color); color: #FFFFFF; width: 100%; padding: 0.7rem 0.8rem; border-radius: 6px; font-size: 0.9rem; caret-color: #FFFFFF;">
+            </div>
+            <div class="form-group">
+                <label for="password" style="color: #FFFFFF;">Password</label>
+                <div style="position: relative;">
+                    <input id="password" name="password" type="password" required
+                           style="background: var(--bg-color); border: 1px solid var(--border-color); color: #FFFFFF; width: 100%; padding: 0.7rem 2.5rem 0.7rem 0.8rem; border-radius: 6px; font-size: 0.9rem; caret-color: #FFFFFF;">
+                    <span id="togglePassword" onclick="togglePwd()" 
+                          style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 1.2rem; user-select: none; color: var(--text-secondary);">
+                        👁
+                    </span>
+                </div>
+            </div>
+            <button type="submit" class="btn-primary" style="width: 100%; background: var(--primary-color); color: var(--primary-text) !important; margin-top: 0.5rem;">Masuk</button>
+        </form>
+
+        <div style="margin-top: 1.2rem; text-align: center;">
+            <a href="{{ url_for('auth.register') }}" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem;">Daftar sebagai user</a>
+        </div>
+    </div>
+</div>
+
+<script>
+function togglePwd() {
+    const pwdInput = document.getElementById('password');
+    const toggle = document.getElementById('togglePassword');
+    if (pwdInput.type === 'password') {
+        pwdInput.type = 'text';
+        toggle.textContent = '🙈';
+    } else {
+        pwdInput.type = 'password';
+        toggle.textContent = '👁';
+    }
+}
+</script>
+{% endblock %}
