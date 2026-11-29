@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="upload-card" style="text-align: center; padding: 3rem;">
+    <h1>Something went wrong</h1>
+    <p style="color: var(--text-secondary); margin: 1rem 0 2rem;">Terjadi kesalahan pada server. Silakan coba lagi beberapa saat.</p>
+    <a href="{{ url_for('main.index') }}" class="btn-primary">Kembali ke beranda</a>
+</div>
+{% endblock %}

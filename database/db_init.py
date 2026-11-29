@@ -1,5 +1,5 @@
+import re
 import mysql.connector
-import os
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -9,42 +9,45 @@ from config import BaseConfig
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = BASE_DIR / 'database' / 'schema.sql'
 
-def init_db():
-    """
-    Initialize the MySQL database using schema.sql.
-    Creates the database if it doesn't exist.
-    """
+def init_db(config=None):
+    cfg = config or BaseConfig
+
+    def value(name):
+        if isinstance(cfg, dict):
+            return cfg[name]
+        return getattr(cfg, name)
+
+    db_name = value("DB_NAME")
+    if not re.fullmatch(r"[A-Za-z0-9_]+", db_name):
+        raise ValueError(f"Invalid database name: {db_name}")
+
+    conn = None
+    cursor = None
     try:
-        # Connect to MySQL server (without database)
         conn = mysql.connector.connect(
-            host=BaseConfig.DB_HOST,
-            user=BaseConfig.DB_USER,
-            password=BaseConfig.DB_PASS
+            host=value("DB_HOST"),
+            user=value("DB_USER"),
+            password=value("DB_PASS")
         )
         cursor = conn.cursor()
-        
-        # Create Database
-        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {BaseConfig.DB_NAME}")
-        cursor.execute(f"USE {BaseConfig.DB_NAME}")
-        
-        # Read and execute schema
-        with open(SCHEMA_PATH, 'r', encoding='utf-8') as f:
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{db_name}`")
+        cursor.execute(f"USE `{db_name}`")
+
+        with open(value("SCHEMA_PATH"), 'r', encoding='utf-8') as f:
             sql_script = f.read()
-            
-        # mysql-connector-python executescript equivalent
+
         for statement in sql_script.split(';'):
             if statement.strip():
                 cursor.execute(statement)
-                
+
         conn.commit()
-        print(f"MySQL Database '{BaseConfig.DB_NAME}' initialized successfully.")
-        
+        print(f"MySQL Database '{db_name}' initialized successfully.")
     except mysql.connector.Error as err:
-        print(f"Error initializing MySQL Database: {err}")
+        raise RuntimeError(f"Database initialization failed: {err}") from err
     finally:
-        if 'cursor' in locals() and cursor:
+        if cursor is not None:
             cursor.close()
-        if 'conn' in locals() and conn.is_connected():
+        if conn is not None and conn.is_connected():
             conn.close()
 
 if __name__ == '__main__':

@@ -1,24 +1,62 @@
-import os
-import sys
-import unittest
-from pathlib import Path
+import pytest
+
+from config import BaseConfig
+from database.db_init import init_db
 
 
-class DatabaseInitializationTests(unittest.TestCase):
-    def test_init_db_creates_database_in_database_directory(self):
-        project_root = Path(__file__).resolve().parents[1]
-        db_path = project_root / 'database' / 'database.db'
-
-        if db_path.exists():
-            db_path.unlink()
-
-        sys.path.insert(0, str(project_root))
-        from database import db_init
-
-        db_init.init_db()
-
-        self.assertTrue(db_path.exists(), 'database/database.db should be created by db_init')
+class Config:
+    DB_HOST = "localhost"
+    DB_USER = "root"
+    DB_PASS = ""
+    DB_NAME = "ai_image_detector_db"
+    SCHEMA_PATH = BaseConfig.SCHEMA_PATH
 
 
-if __name__ == '__main__':
-    unittest.main()
+class FakeCursor:
+    def __init__(self):
+        self.statements = []
+
+    def execute(self, statement):
+        self.statements.append(statement)
+
+    def close(self):
+        pass
+
+
+class FakeConnection:
+    def __init__(self):
+        self.cursor_obj = FakeCursor()
+
+    def cursor(self):
+        return self.cursor_obj
+
+    def commit(self):
+        pass
+
+    def is_connected(self):
+        return True
+
+    def close(self):
+        pass
+
+
+def test_init_db_rejects_invalid_database_name():
+    class BadConfig(Config):
+        DB_NAME = "bad-name"
+
+    with pytest.raises(ValueError):
+        init_db(BadConfig())
+
+
+def test_init_db_creates_schema(monkeypatch):
+    connection = FakeConnection()
+    monkeypatch.setattr(
+        "database.db_init.mysql.connector.connect", lambda **kwargs: connection
+    )
+
+    init_db(Config())
+
+    statements = " ".join(connection.cursor_obj.statements)
+    assert "CREATE DATABASE IF NOT EXISTS `ai_image_detector_db`" in statements
+    assert "CREATE TABLE IF NOT EXISTS users" in statements
+    assert "CREATE TABLE IF NOT EXISTS analysis_history" in statements

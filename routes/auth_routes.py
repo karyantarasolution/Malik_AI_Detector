@@ -6,20 +6,18 @@ Flask Blueprint for authentication routes (/login, /register, /logout).
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app
 from services.auth_service import AuthService
-from database.db_manager import DatabaseManager
-from config import BaseConfig
 
 auth_bp = Blueprint('auth', __name__)
 
 def get_auth_service():
-    """Helper to instantiate AuthService with the current DB configuration."""
-    db_manager = DatabaseManager(BaseConfig.DB_HOST, BaseConfig.DB_USER, BaseConfig.DB_PASS, BaseConfig.DB_NAME)
-    return AuthService(db_manager)
+    """Helper to instantiate AuthService with the shared DB manager."""
+    return AuthService(current_app.extensions["db"])
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
-    # If user is already logged in, redirect to dashboard or home
     if "user_id" in session:
+        if session.get("role") == "admin":
+            return redirect(url_for("dashboard.dashboard"))
         return redirect(url_for("main.index"))
 
     if request.method == "POST":
@@ -56,13 +54,22 @@ def register():
         return redirect(url_for("main.index"))
 
     if request.method == "POST":
-        username = request.form.get("username")
-        password = request.form.get("password")
-        
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
         if not username or not password:
             flash("Username and password are required.", "danger")
             return render_template("register.html")
-            
+
+        if password != confirm_password:
+            flash("Password dan konfirmasi tidak sama.", "danger")
+            return render_template("register.html")
+
+        if len(password) < 8:
+            flash("Password minimal 8 karakter.", "danger")
+            return render_template("register.html")
+
         auth_service = get_auth_service()
         # Create as normal 'user' by default
         success = auth_service.register(username, password, role="user")
@@ -82,7 +89,7 @@ def register():
 
     return render_template("register.html")
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     flash("You have been logged out.", "info")

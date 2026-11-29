@@ -6,9 +6,12 @@ Follows the Singleton pattern for the database connection manager
 or can be instantiated per request.
 """
 
+import itertools
 import mysql.connector
 from mysql.connector import pooling
 from typing import List, Dict, Any, Optional, Tuple
+
+_pool_names = itertools.count(1)
 
 class DatabaseManager:
     """Manages MySQL database connections and executes queries safely."""
@@ -23,7 +26,7 @@ class DatabaseManager:
             database: Target database.
         """
         self.pool = mysql.connector.pooling.MySQLConnectionPool(
-            pool_name="mypool",
+            pool_name=f"aiid_pool_{next(_pool_names)}",
             pool_size=5,
             pool_reset_session=True,
             host=host,

@@ -4,8 +4,9 @@ services/upload_service.py
 Service for handling file uploads, validation, and storage.
 """
 
-import os
+import logging
 from pathlib import Path
+from PIL import Image
 from werkzeug.utils import secure_filename
 from werkzeug.datastructures import FileStorage
 from database.db_manager import DatabaseManager
@@ -28,7 +29,16 @@ class UploadService:
             
         if not file.mimetype.startswith('image/'):
             return False, "Invalid file type. Must be an image."
-            
+
+        file.stream.seek(0)
+        try:
+            with Image.open(file.stream) as image:
+                image.verify()
+        except Exception:
+            return False, "File bukan gambar yang valid."
+        finally:
+            file.stream.seek(0)
+
         return True, ""
 
     def save_file(self, file: FileStorage, user_id: int) -> tuple[bool, str, int]:
@@ -55,8 +65,14 @@ class UploadService:
             query = "INSERT INTO uploads (user_id, filename, filepath) VALUES (%s, %s, %s)"
             upload_id = self.db.insert_and_get_id(query, (user_id, filename, relative_filepath))
             return True, relative_filepath, upload_id
-        except Exception as e:
-            # Cleanup file if DB insert fails
+        except Exception:
+            logging.exception("Failed to insert upload record")
             if filepath.exists():
                 filepath.unlink()
-            return False, f"Database error: {e}", 0
+            return False, "Gagal menyimpan data unggahan. Silakan coba lagi.", 0
+
+    def delete_upload(self, upload_id: int, relative_filepath: str) -> None:
+        self.db.execute("DELETE FROM uploads WHERE id = %s", (upload_id,))
+        filepath = Path(BaseConfig.BASE_DIR) / relative_filepath
+        if filepath.exists():
+            filepath.unlink()

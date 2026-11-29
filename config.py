@@ -8,12 +8,17 @@ Uses OOP-based configuration classes following the Config pattern.
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+_PROJECT_DIR = Path(__file__).resolve().parent
+load_dotenv(_PROJECT_DIR / ".env")
+
 
 class BaseConfig:
     """Base configuration shared across all environments."""
 
     # Project paths
-    BASE_DIR = Path(__file__).resolve().parent
+    BASE_DIR = _PROJECT_DIR
     DATABASE_DIR = BASE_DIR / "database"
     MODEL_DIR = BASE_DIR / "models"
     DATASET_DIR = BASE_DIR / "datasets"
@@ -30,8 +35,11 @@ class BaseConfig:
     SCHEMA_PATH = DATABASE_DIR / "schema.sql"
 
     # Flask
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
+    SECRET_KEY = os.environ.get("SECRET_KEY", "")
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    DB_INIT_ON_START = True
 
     # File upload
     ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
@@ -48,6 +56,9 @@ class BaseConfig:
     NUM_EPOCHS = 20
     VALIDATION_SPLIT = 0.2
     RANDOM_SEED = 42
+    MAX_TRAIN_SAMPLES = None
+    MAX_VAL_SAMPLES = None
+    MAX_TEST_SAMPLES = None
 
 
 class DevelopmentConfig(BaseConfig):
@@ -62,6 +73,8 @@ class TestingConfig(BaseConfig):
 
     DEBUG = False
     TESTING = True
+    WTF_CSRF_ENABLED = False
+    DB_INIT_ON_START = False
     DB_PATH = BaseConfig.DATABASE_DIR / "test_database.db"
     MODEL_PATH = BaseConfig.MODEL_DIR / "test_cnn_model.pth"
 
@@ -71,7 +84,7 @@ class ProductionConfig(BaseConfig):
 
     DEBUG = False
     TESTING = False
-    SECRET_KEY = os.environ.get("SECRET_KEY")
+    SESSION_COOKIE_SECURE = True
 
 
 # Configuration registry

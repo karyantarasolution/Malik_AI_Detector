@@ -14,34 +14,31 @@
         <table>
             <thead>
                 <tr>
-                    <th>ID</th>
                     <th>User</th>
-                    <th>File</th>
                     <th>Prediksi</th>
-                    <th>Confidence</th>
-                    <th>Tanggal</th>
+                    <th>Jumlah</th>
+                    <th>Rata-rata Confidence</th>
+                    <th>Analisis Terakhir</th>
                 </tr>
             </thead>
             <tbody>
                 {% for row in data %}
                 <tr>
-                    <td>#{{ row['id'] }}</td>
                     <td>{{ row['username'] or 'Unknown' }}</td>
-                    <td>{{ row['filename'] }}</td>
                     <td>
                         <span class="badge {% if row['prediction_class'] == 'AI Generated Image' %}badge-ai{% else %}badge-real{% endif %}">
                             {{ row['prediction_class'] }}
                         </span>
                     </td>
-                    <td>{{ row['confidence_score'] }}%</td>
-                    <td>{{ row['analysis_timestamp'] }}</td>
+                    <td>{{ row['total'] }}</td>
+                    <td>{{ row['avg_confidence'] }}%</td>
+                    <td>{{ row['last_analysis'] }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" style="text-align:center;">Belum ada riwayat analisis.</td></tr>
+                <tr><td colspan="5" style="text-align:center;">Belum ada riwayat analisis.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
 {% endblock %}
-

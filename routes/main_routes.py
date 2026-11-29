@@ -4,63 +4,73 @@ routes/main_routes.py
 Blueprint for main user-facing routes (index and upload).
 """
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session
+from flask import (
+    Blueprint,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash,
+    session,
+    current_app,
+)
+
+from app import login_required
 from services.upload_service import UploadService
 from services.prediction_service import PredictionService
-from database.db_manager import DatabaseManager
-from config import BaseConfig
 
-# The blueprint
 main_bp = Blueprint('main', __name__)
 
+
 def get_services():
-    """Helper to get initialized services."""
-    db = DatabaseManager(BaseConfig.DB_HOST, BaseConfig.DB_USER, BaseConfig.DB_PASS, BaseConfig.DB_NAME)
-    upload_svc = UploadService(db)
-    from flask import current_app
-    prediction_svc = PredictionService(db, current_app.classifier)
-    return upload_svc, prediction_svc
+    db = current_app.extensions["db"]
+    return UploadService(db), PredictionService(db, current_app.classifier)
+
 
 @main_bp.route("/")
 def index():
     return render_template("index.html")
 
+
 @main_bp.route("/upload", methods=["POST"])
+@login_required
 def upload_file():
-    user_id = session.get("user_id")
-    if not user_id:
-        flash("You must be logged in to upload images.", "warning")
-        return redirect(url_for("auth.login"))
+    if current_app.classifier is None:
+        flash("Model deteksi belum tersedia. Silakan latih model terlebih dahulu.", "danger")
+        return redirect(url_for("main.index"))
 
     if "file" not in request.files:
         flash("No file part", "danger")
         return redirect(url_for("main.index"))
 
     file = request.files["file"]
-    
+    if not file or not file.filename:
+        flash("No file selected.", "danger")
+        return redirect(url_for("main.index"))
+
     upload_svc, prediction_svc = get_services()
-    
-    # 1. Validate & Save File
-    success, result_msg, upload_id = upload_svc.save_file(file, user_id)
-    
+    success, result_msg, upload_id = upload_svc.save_file(file, session["user_id"])
+
     if not success:
         flash(result_msg, "danger")
         return redirect(url_for("main.index"))
-        
-    relative_filepath = result_msg  # on success, save_file returns filepath
-    
-    # 2. Analyze Image
-    analysis_success, pred_class, confidence = prediction_svc.analyze_image(upload_id, relative_filepath)
-    
+
+    relative_filepath = result_msg
+    analysis_success, pred_class, confidence = prediction_svc.analyze_image(
+        upload_id, relative_filepath
+    )
+
     if not analysis_success:
-        flash(pred_class, "danger") # pred_class holds error msg on failure
+        upload_svc.delete_upload(upload_id, relative_filepath)
+        flash(pred_class, "danger")
         return redirect(url_for("main.index"))
 
-    # 3. Render results
     flash(f"Analysis Complete! Result: {pred_class} ({confidence}%)", "success")
     return render_template(
         "index.html",
-        uploaded_image=relative_filepath,
+        uploaded_image_url=url_for(
+            "static", filename=f"uploads/{relative_filepath.rsplit('/', 1)[-1]}"
+        ),
         pred_class=pred_class,
         confidence=confidence,
     )

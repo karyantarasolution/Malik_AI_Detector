@@ -4,22 +4,14 @@ routes/dashboard_routes.py
 Blueprint for the admin dashboard and report routes.
 """
 
-from flask import Blueprint, render_template
+from flask import Blueprint, render_template, current_app
 from services.report_service import ReportService
-from database.db_manager import DatabaseManager
-from config import BaseConfig
-
-# We import the admin_required decorator from app.py where it's defined
-# Wait, let's redefine it here or import it from auth_routes if we want to avoid circular import.
-# Actually, it's better to move `admin_required` into a utils or auth_routes.
-# For now, let's import it from app.py
 from app import admin_required
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
 def get_report_service():
-    db = DatabaseManager(BaseConfig.DB_HOST, BaseConfig.DB_USER, BaseConfig.DB_PASS, BaseConfig.DB_NAME)
-    return ReportService(db)
+    return ReportService(current_app.extensions["db"])
 
 @dashboard_bp.route("/dashboard")
 @admin_required
@@ -79,6 +71,7 @@ def report_recap():
         "ai_count": ai_count,
         "real_count": real_count,
         "total_users": total_users,
+        "metrics": metrics,
     }
     
     return render_template(

@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Image Detector</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='3.5') }}">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='3.6') }}">
 </head>
 <body>
-    <nav class="navbar">
+    <a class="skip-link" href="#main">Lewati ke konten</a>
+    <nav class="navbar" aria-label="Navigasi utama">
         <div class="nav-container">
             <a href="{{ url_for('main.index') }}" class="logo">
                 <span class="logo-icon">🔍</span>
@@ -20,7 +20,12 @@
                     {% if session.get('role') == 'admin' %}
                         <li><a href="{{ url_for('dashboard.dashboard') }}">Admin Dashboard</a></li>
                     {% endif %}
-                    <li><a href="{{ url_for('auth.logout') }}" class="btn-primary" style="background: var(--danger-color);">Logout ({{ session.get('username') }})</a></li>
+                    <li>
+                        <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-primary" style="background: var(--danger);">Logout ({{ session.get('username') }})</button>
+                        </form>
+                    </li>
                 {% else %}
                     <li><a href="{{ url_for('auth.login') }}" class="btn-primary">Login</a></li>
                 {% endif %}
@@ -28,7 +33,7 @@
         </div>
     </nav>
 
-    <main class="container">
+    <main class="container" id="main">
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
             {% for category, message in messages %}
@@ -43,9 +48,10 @@
     </main>
 
     <footer>
-        <p>&copy; 2026 AI Image Detector. All rights reserved.</p>
+        <p>&copy; {{ current_year }} AI Image Detector. All rights reserved.</p>
     </footer>
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -105,7 +105,32 @@ def setup_dataset():
     total = sum(len(v) for v in splits.values())
     print(f"  Total: {total} gambar")
     print(f"  Lokasi: {dataset_dir}")
-    
+
+    try:
+        from config import BaseConfig
+        from database.db_manager import DatabaseManager
+        from services.report_service import ReportService
+
+        db = DatabaseManager(
+            BaseConfig.DB_HOST,
+            BaseConfig.DB_USER,
+            BaseConfig.DB_PASS,
+            BaseConfig.DB_NAME,
+        )
+        service = ReportService(db)
+        name = "Real and Fake AI-Generated Art Images"
+        existing = db.fetch_one("SELECT id FROM datasets WHERE name = %s", (name,))
+        if existing:
+            db.execute(
+                "UPDATE datasets SET total_images = %s WHERE name = %s",
+                (total, name),
+            )
+        else:
+            service.save_dataset(name, "Kaggle doctorstrange420 art images", total)
+        print("  Dataset record saved to database.")
+    except Exception as exc:
+        print(f"  Warning: could not save dataset record: {exc}")
+
     return dataset_dir
 
 

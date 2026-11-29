@@ -4,6 +4,7 @@ services/prediction_service.py
 Service for orchestrating the CNN model inference and saving results.
 """
 
+import logging
 from pathlib import Path
 from database.db_manager import DatabaseManager
 from models.cnn_classifier import CNNClassifier
@@ -72,6 +73,6 @@ class PredictionService:
             
             return True, pred_class, confidence
             
-        except Exception as e:
-            print(f"Inference error: {e}")
-            return False, f"Model analysis failed: {e}", 0.0
+        except Exception:
+            logging.exception("Image analysis failed")
+            return False, "Analisis gambar gagal. Silakan coba lagi.", 0.0

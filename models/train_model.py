@@ -19,6 +19,8 @@ import os
 import sys
 import json
 import time
+import argparse
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, Tuple, Optional
 
@@ -117,12 +119,20 @@ class ModelTrainer:
             train_dataset, [train_size, val_size]
         )
 
+        train_indices = train_subset.indices
+        val_indices = val_subset.indices
+        if self.config.MAX_TRAIN_SAMPLES:
+            train_indices = train_indices[: self.config.MAX_TRAIN_SAMPLES]
+        if self.config.MAX_VAL_SAMPLES:
+            val_indices = val_indices[: self.config.MAX_VAL_SAMPLES]
+        train_subset = torch.utils.data.Subset(train_dataset, train_indices)
+
         # Validation uses inference transform (no augmentation)
         val_dataset_no_aug = datasets.ImageFolder(
             root=str(train_dir),
             transform=self.preprocessor.get_inference_transform(),
         )
-        val_subset_no_aug = torch.utils.data.Subset(val_dataset_no_aug, val_subset.indices)
+        val_subset_no_aug = torch.utils.data.Subset(val_dataset_no_aug, val_indices)
 
         train_loader = DataLoader(
             train_subset,
@@ -147,6 +157,14 @@ class ModelTrainer:
                 root=str(test_dir),
                 transform=self.preprocessor.get_inference_transform(),
             )
+            if self.config.MAX_TEST_SAMPLES:
+                indices = torch.randperm(
+                    len(test_dataset),
+                    generator=torch.Generator().manual_seed(self.config.RANDOM_SEED),
+                ).tolist()
+                test_dataset = torch.utils.data.Subset(
+                    test_dataset, indices[: self.config.MAX_TEST_SAMPLES]
+                )
             test_loader = DataLoader(
                 test_dataset,
                 batch_size=self.config.BATCH_SIZE,
@@ -157,8 +175,8 @@ class ModelTrainer:
 
         print(f"\nDataset loaded:")
         print(f"  Classes: {train_dataset.classes}")
-        print(f"  Training samples: {train_size}")
-        print(f"  Validation samples: {val_size}")
+        print(f"  Training samples: {len(train_subset)}")
+        print(f"  Validation samples: {len(val_subset_no_aug)}")
         if test_loader:
             print(f"  Test samples: {len(test_loader.dataset)}")
 
@@ -321,7 +339,10 @@ class ModelTrainer:
                 best_val_loss = val_loss
                 best_val_acc = val_acc
                 patience_counter = 0
-                best_model_state = self.model.state_dict().copy()
+                best_model_state = {
+                    key: value.detach().clone()
+                    for key, value in self.model.state_dict().items()
+                }
             else:
                 patience_counter += 1
                 if patience_counter >= patience:
@@ -386,7 +407,7 @@ class ModelTrainer:
         precision = precision_score(all_labels, all_preds, average="binary", zero_division=0)
         recall = recall_score(all_labels, all_preds, average="binary", zero_division=0)
         f1 = f1_score(all_labels, all_preds, average="binary", zero_division=0)
-        cm = confusion_matrix(all_labels, all_preds)
+        cm = confusion_matrix(all_labels, all_preds, labels=[0, 1])
 
         print(f"\n  Accuracy:  {accuracy:.4f} ({accuracy * 100:.2f}%)")
         print(f"  Precision: {precision:.4f} ({precision * 100:.2f}%)")
@@ -394,7 +415,14 @@ class ModelTrainer:
         print(f"  F1-Score:  {f1:.4f} ({f1 * 100:.2f}%)")
         print(f"\n  Confusion Matrix:")
         print(f"    {cm}")
-        print(f"\n{classification_report(all_labels, all_preds, target_names=self.config.CLASS_NAMES)}")
+        report = classification_report(
+            all_labels,
+            all_preds,
+            labels=[0, 1],
+            target_names=self.config.CLASS_NAMES,
+            zero_division=0,
+        )
+        print(f"\n{report}")
 
         return {
             "accuracy": round(accuracy, 4),
@@ -446,21 +474,35 @@ class ModelTrainer:
 
 
 def main():
-    """Main entry point for training."""
-    # Step 1: Ensure dataset exists
+    parser = argparse.ArgumentParser(description="Train the CNN image detector")
+    parser.add_argument("--epochs", type=int, default=BaseConfig.NUM_EPOCHS)
+    parser.add_argument("--dataset-dir", type=Path, default=None)
+    parser.add_argument("--model-path", type=Path, default=BaseConfig.MODEL_PATH)
+    parser.add_argument("--max-train-samples", type=int, default=None)
+    parser.add_argument("--max-val-samples", type=int, default=None)
+    parser.add_argument("--max-test-samples", type=int, default=None)
+    args = parser.parse_args()
+
+    overrides = {
+        "NUM_EPOCHS": args.epochs,
+        "MODEL_PATH": args.model_path,
+        "MAX_TRAIN_SAMPLES": args.max_train_samples,
+        "MAX_VAL_SAMPLES": args.max_val_samples,
+        "MAX_TEST_SAMPLES": args.max_test_samples,
+    }
+    config = type("TrainingConfig", (BaseConfig,), overrides)
+
     from models.setup_art_dataset import setup_dataset
 
     print("PHASE 1: Dataset Preparation")
     print("=" * 60)
-    dataset_dir = setup_dataset()
+    dataset_dir = args.dataset_dir or setup_dataset()
 
-    # Step 2: Train the model
     print("\n\nPHASE 2: Model Training")
     print("=" * 60)
-    trainer = ModelTrainer(config=BaseConfig)
+    trainer = ModelTrainer(config=config)
     results = trainer.train(dataset_dir)
 
-    # Step 3: Summary
     print("\n\n" + "=" * 60)
     print("TRAINING COMPLETE — SUMMARY")
     print("=" * 60)
@@ -472,7 +514,27 @@ def main():
         print(f"  Test Precision: {tm['precision']:.4f}")
         print(f"  Test Recall:    {tm['recall']:.4f}")
         print(f"  Test F1-Score:  {tm['f1_score']:.4f}")
-    print(f"\nModel saved to: {BaseConfig.MODEL_PATH}")
+        try:
+            from database.db_manager import DatabaseManager
+            from services.report_service import ReportService
+
+            db = DatabaseManager(
+                BaseConfig.DB_HOST,
+                BaseConfig.DB_USER,
+                BaseConfig.DB_PASS,
+                BaseConfig.DB_NAME,
+            )
+            ReportService(db).save_model_metrics(
+                f"cnn-{datetime.now():%Y%m%d-%H%M%S}",
+                tm["accuracy"],
+                tm["precision"],
+                tm["recall"],
+                tm["f1_score"],
+            )
+            print("  Metrics saved to database.")
+        except Exception as exc:
+            print(f"  Warning: could not save metrics to database: {exc}")
+    print(f"\nModel saved to: {config.MODEL_PATH}")
 
 
 if __name__ == "__main__":
