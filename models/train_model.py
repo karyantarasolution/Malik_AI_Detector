@@ -46,7 +46,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from config import BaseConfig
-from models.cnn_classifier import AIImageDetectorCNN
+from models.cnn_classifier import AIImageDetectorCNN, AIImageDetectorMobileNet
 from models.image_preprocessor import ImagePreprocessor
 
 
@@ -85,6 +85,44 @@ class ModelTrainer:
         if self.device.type == "cuda":
             print(f"GPU: {torch.cuda.get_device_name(0)}")
 
+    def _build_model(self) -> nn.Module:
+        arch = getattr(self.config, "MODEL_ARCH", "cnn")
+        self.arch = arch
+        if arch == "mobilenet_v3_small":
+            return AIImageDetectorMobileNet(
+                num_classes=self.config.NUM_CLASSES,
+                pretrained=True,
+            )
+        return AIImageDetectorCNN(num_classes=self.config.NUM_CLASSES)
+
+    def _balanced_indices(
+        self,
+        dataset,
+        pool: list,
+        limit: Optional[int],
+    ) -> list:
+        if not limit or limit >= len(pool):
+            return list(pool)
+
+        targets = [label for _, label in dataset.samples]
+        per_class = max(1, limit // len(dataset.classes))
+        selected = []
+        for class_index in range(len(dataset.classes)):
+            class_indices = [i for i in pool if targets[i] == class_index]
+            selected.extend(class_indices[:per_class])
+
+        remainder = limit - len(selected)
+        if remainder > 0:
+            chosen = set(selected)
+            leftovers = [i for i in pool if i not in chosen]
+            selected.extend(leftovers[:remainder])
+
+        order = torch.randperm(
+            len(selected),
+            generator=torch.Generator().manual_seed(self.config.RANDOM_SEED),
+        ).tolist()
+        return [selected[i] for i in order]
+
     def _load_dataset(self, dataset_dir: Path) -> Tuple[DataLoader, DataLoader, DataLoader]:
         """Load and split dataset into train/val/test DataLoaders.
 
@@ -119,12 +157,16 @@ class ModelTrainer:
             train_dataset, [train_size, val_size]
         )
 
-        train_indices = train_subset.indices
-        val_indices = val_subset.indices
-        if self.config.MAX_TRAIN_SAMPLES:
-            train_indices = train_indices[: self.config.MAX_TRAIN_SAMPLES]
-        if self.config.MAX_VAL_SAMPLES:
-            val_indices = val_indices[: self.config.MAX_VAL_SAMPLES]
+        train_indices = self._balanced_indices(
+            train_dataset,
+            train_subset.indices,
+            getattr(self.config, "MAX_TRAIN_SAMPLES", None),
+        )
+        val_indices = self._balanced_indices(
+            train_dataset,
+            val_subset.indices,
+            getattr(self.config, "MAX_VAL_SAMPLES", None),
+        )
         train_subset = torch.utils.data.Subset(train_dataset, train_indices)
 
         # Validation uses inference transform (no augmentation)
@@ -139,7 +181,7 @@ class ModelTrainer:
             batch_size=self.config.BATCH_SIZE,
             shuffle=True,
             num_workers=0,
-            pin_memory=True,
+            pin_memory=self.device.type == "cuda",
         )
 
         val_loader = DataLoader(
@@ -147,7 +189,7 @@ class ModelTrainer:
             batch_size=self.config.BATCH_SIZE,
             shuffle=False,
             num_workers=0,
-            pin_memory=True,
+            pin_memory=self.device.type == "cuda",
         )
 
         # Test data (no augmentation)
@@ -157,20 +199,20 @@ class ModelTrainer:
                 root=str(test_dir),
                 transform=self.preprocessor.get_inference_transform(),
             )
-            if self.config.MAX_TEST_SAMPLES:
-                indices = torch.randperm(
-                    len(test_dataset),
-                    generator=torch.Generator().manual_seed(self.config.RANDOM_SEED),
-                ).tolist()
-                test_dataset = torch.utils.data.Subset(
-                    test_dataset, indices[: self.config.MAX_TEST_SAMPLES]
+            max_test = getattr(self.config, "MAX_TEST_SAMPLES", None)
+            if max_test:
+                indices = self._balanced_indices(
+                    test_dataset,
+                    list(range(len(test_dataset))),
+                    max_test,
                 )
+                test_dataset = torch.utils.data.Subset(test_dataset, indices)
             test_loader = DataLoader(
                 test_dataset,
                 batch_size=self.config.BATCH_SIZE,
                 shuffle=False,
                 num_workers=0,
-                pin_memory=True,
+                pin_memory=self.device.type == "cuda",
             )
 
         print(f"\nDataset loaded:")
@@ -273,16 +315,20 @@ class ModelTrainer:
         train_loader, val_loader, test_loader = self._load_dataset(dataset_dir)
 
         # Initialize model
-        self.model = AIImageDetectorCNN(num_classes=self.config.NUM_CLASSES)
+        self.model = self._build_model()
         self.model.to(self.device)
 
         total_params = sum(p.numel() for p in self.model.parameters())
-        print(f"\nModel parameters: {total_params:,}")
+        trainable_params = sum(
+            p.numel() for p in self.model.parameters() if p.requires_grad
+        )
+        print(f"\nArchitecture: {self.arch}")
+        print(f"Model parameters: {total_params:,} (trainable: {trainable_params:,})")
 
         # Loss function and optimizer
         criterion = nn.CrossEntropyLoss()
         optimizer = optim.Adam(
-            self.model.parameters(),
+            (p for p in self.model.parameters() if p.requires_grad),
             lr=self.config.LEARNING_RATE,
             weight_decay=1e-4,
         )
@@ -445,6 +491,7 @@ class ModelTrainer:
         model_path.parent.mkdir(parents=True, exist_ok=True)
 
         checkpoint = {
+            "arch": getattr(self, "arch", "cnn"),
             "model_state_dict": self.model.state_dict(),
             "class_names": self.config.CLASS_NAMES,
             "image_size": self.config.IMAGE_SIZE,
@@ -460,6 +507,7 @@ class ModelTrainer:
         metrics_path = model_path.parent / "training_metrics.json"
         metrics_json = {
             "model_path": str(model_path),
+            "arch": getattr(self, "arch", "cnn"),
             "image_size": list(self.config.IMAGE_SIZE),
             "class_names": self.config.CLASS_NAMES,
             "epochs_trained": len(self.training_history["train_loss"]),
@@ -478,6 +526,18 @@ def main():
     parser.add_argument("--epochs", type=int, default=BaseConfig.NUM_EPOCHS)
     parser.add_argument("--dataset-dir", type=Path, default=None)
     parser.add_argument("--model-path", type=Path, default=BaseConfig.MODEL_PATH)
+    parser.add_argument(
+        "--arch",
+        choices=["cnn", "mobilenet_v3_small"],
+        default=BaseConfig.MODEL_ARCH,
+    )
+    parser.add_argument(
+        "--image-size",
+        nargs=2,
+        type=int,
+        metavar=("HEIGHT", "WIDTH"),
+        default=None,
+    )
     parser.add_argument("--max-train-samples", type=int, default=None)
     parser.add_argument("--max-val-samples", type=int, default=None)
     parser.add_argument("--max-test-samples", type=int, default=None)
@@ -486,10 +546,13 @@ def main():
     overrides = {
         "NUM_EPOCHS": args.epochs,
         "MODEL_PATH": args.model_path,
+        "MODEL_ARCH": args.arch,
         "MAX_TRAIN_SAMPLES": args.max_train_samples,
         "MAX_VAL_SAMPLES": args.max_val_samples,
         "MAX_TEST_SAMPLES": args.max_test_samples,
     }
+    if args.image_size:
+        overrides["IMAGE_SIZE"] = tuple(args.image_size)
     config = type("TrainingConfig", (BaseConfig,), overrides)
 
     from models.setup_art_dataset import setup_dataset

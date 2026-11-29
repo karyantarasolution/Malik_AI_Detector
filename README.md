@@ -4,7 +4,7 @@ A Flask-based web application that detects whether a **3D animation image** is *
 
 ## ✨ Features
 
-- **CNN-Powered Detection**: CNN trained on 21,642 art images (accuracy depends on the training run)
+- **CNN-Powered Detection**: frozen MobileNetV3-Small pretrained backbone with a fine-tuned head on art images
 - **3D Animation Tweak Logic**: Noise variance & Laplacian heuristic for smooth AI-generated renders
 - **GPU Optional**: CUDA-enabled PyTorch can be used; CPU fallback is available
 - **Dark-Mode UI**: Responsive dark theme with drag-and-drop image upload
@@ -71,15 +71,21 @@ A Flask-based web application that detects whether a **3D animation image** is *
    `~/.cache/kagglehub/datasets/doctorstrange420/real-and-fake-ai-generated-art-images-dataset/versions/1/Data`.
    `setup_art_dataset.py` copies it into `datasets/art_dataset/` (80/20 train/test split).
 
-   Quick smoke test (small subset, a few minutes on CPU):
-   ```bash
-   python models/train_model.py --epochs 1 --max-train-samples 256 --max-val-samples 64 --max-test-samples 64
-   ```
+    Recommended fast profile (frozen pretrained backbone, 128×128, balanced 4,000 samples, ~4 minutes on a 2-core CPU):
+    ```bash
+    python models/train_model.py --epochs 3 --image-size 128 128 --max-train-samples 4000 --max-val-samples 800 --max-test-samples 800
+    ```
 
-   Full training (all images; several hours on CPU, much faster on CUDA GPU):
-   ```bash
-   python models/train_model.py
-   ```
+    Very quick smoke test (~1 minute):
+    ```bash
+    python models/train_model.py --epochs 1 --image-size 128 128 --max-train-samples 256 --max-val-samples 64 --max-test-samples 64
+    ```
+
+    Full training from scratch with the original CNN (all images; ~20 hours on this CPU, much faster on CUDA GPU):
+    ```bash
+    python models/train_model.py --arch cnn
+    ```
+
 
 7. **Create Admin Account**
    ```bash

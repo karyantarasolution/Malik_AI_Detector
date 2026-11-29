@@ -46,12 +46,13 @@ class BaseConfig:
 
     # CNN Model
     MODEL_PATH = MODEL_DIR / "cnn_model.pth"
-    IMAGE_SIZE = (224, 224)  # Input size for CNN
+    IMAGE_SIZE = (128, 128)
+    MODEL_ARCH = "mobilenet_v3_small"
     NUM_CLASSES = 2
     CLASS_NAMES = ["FAKE", "REAL"]
 
     # Training hyperparameters
-    BATCH_SIZE = 32
+    BATCH_SIZE = 64
     LEARNING_RATE = 0.001
     NUM_EPOCHS = 20
     VALIDATION_SPLIT = 0.2

@@ -17,6 +17,8 @@ from typing import Tuple, Dict, Optional
 
 import torch
 import torch.nn as nn
+from torchvision import models
+from torchvision.models import MobileNet_V3_Small_Weights
 
 from models.image_preprocessor import ImagePreprocessor
 
@@ -95,6 +97,34 @@ class AIImageDetectorCNN(nn.Module):
         return x
 
 
+class AIImageDetectorMobileNet(nn.Module):
+    """Frozen MobileNetV3-Small backbone with a trainable classification head."""
+
+    def __init__(self, num_classes: int = 2, pretrained: bool = True):
+        super().__init__()
+
+        weights = MobileNet_V3_Small_Weights.IMAGENET1K_V1 if pretrained else None
+        self.backbone = models.mobilenet_v3_small(weights=weights)
+        in_features = self.backbone.classifier[0].in_features
+        self.backbone.classifier = nn.Identity()
+        for param in self.backbone.parameters():
+            param.requires_grad = False
+
+        self.classifier = nn.Sequential(
+            nn.Dropout(0.2),
+            nn.Linear(in_features, num_classes),
+        )
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        self.backbone.eval()
+        return self
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        features = self.backbone(x)
+        return self.classifier(features)
+
+
 class CNNClassifier:
     """High-level wrapper for CNN model inference.
 
@@ -125,8 +155,17 @@ class CNNClassifier:
         self.class_names = class_names or ["FAKE", "REAL"]
         self.image_size = image_size
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self._model: Optional[AIImageDetectorCNN] = None
+        self._model: Optional[nn.Module] = None
+        self.arch: Optional[str] = None
         self._preprocessor = ImagePreprocessor(target_size=image_size)
+
+    def _build_model(self, arch: Optional[str], pretrained: bool = False) -> nn.Module:
+        if arch == "mobilenet_v3_small":
+            return AIImageDetectorMobileNet(
+                num_classes=len(self.class_names),
+                pretrained=pretrained,
+            )
+        return AIImageDetectorCNN(num_classes=len(self.class_names))
 
     @property
     def is_loaded(self) -> bool:
@@ -146,14 +185,21 @@ class CNNClassifier:
                 f"Please run the training script first."
             )
 
-        self._model = AIImageDetectorCNN(num_classes=len(self.class_names))
         checkpoint = torch.load(self.model_path, map_location=self.device, weights_only=True)
+        metadata = checkpoint if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint else {}
+        self.arch = metadata.get("arch", "cnn")
+        if metadata.get("class_names"):
+            self.class_names = metadata["class_names"]
 
-        # Support both raw state_dict and checkpoint dict formats
-        if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
-            self._model.load_state_dict(checkpoint["model_state_dict"])
+        self._model = self._build_model(self.arch)
+        if metadata:
+            self._model.load_state_dict(metadata["model_state_dict"])
         else:
             self._model.load_state_dict(checkpoint)
+
+        if metadata.get("image_size"):
+            self.image_size = tuple(metadata["image_size"])
+            self._preprocessor = ImagePreprocessor(target_size=self.image_size)
 
         self._model.to(self.device)
         self._model.eval()
@@ -207,6 +253,7 @@ class CNNClassifier:
             "model_exists": self.model_path.exists(),
             "is_loaded": self.is_loaded,
             "device": str(self.device),
+            "arch": self.arch,
             "class_names": self.class_names,
             "image_size": self.image_size,
         }
